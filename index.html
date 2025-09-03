@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>X va O o'yini (Zamonaviy)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+  
+  body {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    color: #fff;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  h1 {
+    font-weight: 600;
+    font-size: 3rem;
+    margin-bottom: 10px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  #status {
+    font-size: 1.5rem;
+    margin-bottom: 30px;
+    font-weight: 600;
+    min-height: 1.8em;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  #game {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(80px, 120px));
+    grid-template-rows: repeat(3, minmax(80px, 120px));
+    gap: 15px;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .cell {
+    background: rgba(255,255,255,0.3);
+    border-radius: 12px;
+    box-shadow: inset 0 4px 8px rgba(255,255,255,0.25), 0 2px 5px rgba(0,0,0,0.2);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 3rem;
+    font-weight: 700;
+    color: #fff;
+    user-select: none;
+    transition: background 0.3s, transform 0.2s;
+    position: relative;
+  }
+
+  .cell:hover {
+    background: rgba(255,255,255,0.5);
+    transform: scale(1.05);
+  }
+
+  .cell:active {
+    transform: scale(0.95);
+  }
+
+  button#restart {
+    margin-top: 25px;
+    background: #fff;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 25px;
+    font-size: 1.2rem;
+    color: #764ba2;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(255,255,255,0.4);
+    transition: background-color 0.3s, color 0.3s;
+  }
+  button#restart:hover {
+    background: #764ba2;
+    color: #fff;
+  }
+
+  /* Yutgan chiziq */
+  #winningLine {
+    position: absolute;
+    background: #ffeb3b;
+    border-radius: 5px;
+    z-index: 10;
+    pointer-events: none;
+    transition: all 0.5s ease;
+  }
+
+  /* Chiziq vertikal, gorizontal va diagonal uchun o'lchamlar */
+  .line-horizontal {
+    height: 5px;
+    width: 100%;
+    top: calc(50% - 2.5px);
+    left: 0;
+  }
+  .line-vertical {
+    width: 5px;
+    height: 100%;
+    left: calc(50% - 2.5px);
+    top: 0;
+  }
+  .line-diagonal-1 {
+    width: 5px;
+    height: 141%;
+    top: -20%;
+    left: calc(50% - 2.5px);
+    transform: rotate(45deg);
+    transform-origin: center;
+  }
+  .line-diagonal-2 {
+    width: 5px;
+    height: 141%;
+    top: -20%;
+    left: calc(50% - 2.5px);
+    transform: rotate(-45deg);
+    transform-origin: center;
+  }
+
+  @media (max-width: 480px) {
+    h1 {
+      font-size: 2rem;
+    }
+    #game {
+      max-width: 300px;
+      gap: 10px;
+    }
+    .cell {
+      font-size: 2.5rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>X va O o'yini</h1>
+<div id="status">Navbat: X</div>
+<div id="game">
+  <div class="cell" data-index="0"></div>
+  <div class="cell" data-index="1"></div>
+  <div class="cell" data-index="2"></div>
+  <div class="cell" data-index="3"></div>
+  <div class="cell" data-index="4"></div>
+  <div class="cell" data-index="5"></div>
+  <div class="cell" data-index="6"></div>
+  <div class="cell" data-index="7"></div>
+  <div class="cell" data-index="8"></div>
+  <div id="winningLine"></div>
+</div>
+<button id="restart">Qayta boshlash</button>
+
+<script>
+  const cells = document.querySelectorAll('.cell');
+  const statusText = document.getElementById('status');
+  const restartBtn = document.getElementById('restart');
+  const winningLine = document.getElementById('winningLine');
+
+  let board = ["", "", "", "", "", "", "", "", ""];
+  let currentPlayer = "X";
+  let gameActive = true;
+
+  // Har bir yutish holati va yutgan chiziqning turini belgilaymiz
+  const winningConditions = [
+    {combo: [0,1,2], lineClass: 'line-horizontal', linePosition: 0},
+    {combo: [3,4,5], lineClass: 'line-horizontal', linePosition: 1},
+    {combo: [6,7,8], lineClass: 'line-horizontal', linePosition: 2},
+    {combo: [0,3,6], lineClass: 'line-vertical', linePosition: 0},
+    {combo: [1,4,7], lineClass: 'line-vertical', linePosition: 1},
+    {combo: [2,5,8], lineClass: 'line-vertical', linePosition: 2},
+    {combo: [0,4,8], lineClass: 'line-diagonal-1'},
+    {combo: [2,4,6], lineClass: 'line-diagonal-2'}
+  ];
+
+  function handleCellClick(e) {
+    const clickedCell = e.target;
+    const clickedIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+    if (board[clickedIndex] !== "" || !gameActive) return;
+
+    updateCell(clickedCell, clickedIndex);
+    checkResult();
+  }
+
+  function updateCell(cell, index) {
+    board[index] = currentPlayer;
+    cell.textContent = currentPlayer;
+  }
+
+  function changePlayer() {
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+    statusText.textContent = `Navbat: ${currentPlayer}`;
+  }
+
+  function checkResult() {
+    let roundWon = false;
+    let winCombo = null;
+
+    for (let condition of winningConditions) {
+      const [a,b,c] = condition.combo;
+      if (board[a] === "" || board[b] === "" || board[c] === "") continue;
+
+      if (board[a] === board[b] && board[b] === board[c]) {
+        roundWon = true;
+        winCombo = condition;
+        break;
+      }
+    }
+
+    if (roundWon) {
+      statusText.textContent = `Tabriklaymiz! ${currentPlayer} g‘alaba qozondi!`;
+      gameActive = false;
+      drawWinningLine(winCombo);
+      return;
+    }
+
+    if (!board.includes("")) {
+      statusText.textContent = "O‘yin durang bilan tugadi.";
+      gameActive = false;
+      return;
+    }
+
+    changePlayer();
+  }
+
+  function drawWinningLine(winCombo) {
+    winningLine.style.display = 'block';
+    winningLine.className = '';
+    winningLine.classList.add(winCombo.lineClass);
+
+    // Horizontal chiziq uchun yuqoridan joylashuv
+    if (winCombo.lineClass === 'line-horizontal') {
+      winningLine.style.top = `calc(33.33% * ${winCombo.linePosition} + 16.66%)`;
+      winningLine.style.left = '0';
+      winningLine.style.width = '100%';
+      winningLine.style.height = '5px';
+      winningLine.style.transform = 'none';
+    }
+    // Vertical chiziq uchun chapdan joylashuv
+    else if (winCombo.lineClass === 'line-vertical') {
+      winningLine.style.left = `calc(33.33% * ${winCombo.linePosition} + 16.66%)`;
+      winningLine.style.top = '0';
+      winningLine.style.width = '5px';
+      winningLine.style.height = '100%';
+      winningLine.style.transform = 'none';
+    }
+    // Diagonal 1 (chap yuqoridan o'ng pastga)
+    else if (winCombo.lineClass === 'line-diagonal-1') {
+      winningLine.style.top = '-20%';
+      winningLine.style.left = '50%';
+      winningLine.style.width = '5px';
+      winningLine.style.height = '141%';
+      winningLine.style.transform = 'rotate(45deg)';
+    }
+    // Diagonal 2 (o'ng yuqoridan chap pastga)
+    else if (winCombo.lineClass === 'line-diagonal-2') {
+      winningLine.style.top = '-20%';
+      winningLine.style.left = '50%';
+      winningLine.style.width = '5px';
+      winningLine.style.height = '141%';
+      winningLine.style.transform = 'rotate(-45deg)';
+    }
+  }
+
+  function restartGame() {
+    board = ["", "", "", "", "", "", "", "", ""];
+    gameActive = true;
+    currentPlayer = "X";
+    statusText.textContent = `Navbat: ${currentPlayer}`;
+    cells.forEach(cell => cell.textContent = "");
+    winningLine.style.display = 'none';
+  }
+
+  cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+  restartBtn.addEventListener('click', restartGame);
+
+  // Boshlang'ich holatda chiziq yashirin bo'lsin
+  winningLine.style.display = 'none';
+</script>
+
+</body>
+</html>
